@@ -116,7 +116,7 @@ export default function Navbar({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cari Elorae Sandal, Mary Jane, Heels, Sepatu Flat..."
+              placeholder="Cari kategori: Sandals, Heels, Flat..."
               className="w-full bg-transparent text-sm focus:outline-none"
               autoFocus
             />

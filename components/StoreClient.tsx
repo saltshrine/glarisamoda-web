@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, ShieldCheck, Clock, BadgeCheck, ArrowRight, Star } from "lucide-react";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
-import type { Product, Voucher } from "@/data/glarisamoda";
+import type { CatalogItem, Voucher } from "@/data/glarisamoda";
 
 export default function StoreClient({
   products,
@@ -15,21 +15,23 @@ export default function StoreClient({
   faqs,
   storeInfo,
 }: {
-  products: Product[];
+  products: CatalogItem[];
   vouchers: Voucher[];
   testimonials: { name: string; role: string; quote: string }[];
   instagramPosts: { id: string; caption: string; image: string }[];
   faqs: { q: string; a: string }[];
   storeInfo: any;
 }) {
+  const motionRootRef = useRef<HTMLDivElement>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isCatalogExpanded, setIsCatalogExpanded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [heroSlide, setHeroSlide] = useState<number>(0);
 
   const heroSlides = [
     {
-      image: "/assets/heels.jpg",
+      image: "/assets/hero/BIXY-03258.jpg",
       titleLine1: "Stepping Up",
       titleLine2: "Your Style",
       subtitle:
@@ -48,22 +50,89 @@ export default function StoreClient({
     return products.filter((item) => {
       const matchCat =
         selectedCategory === "All" || item.category === selectedCategory;
-      const matchQuery =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchQuery = item.category
+        .toLowerCase()
+        .includes(searchQuery.trim().toLowerCase());
       return matchCat && matchQuery;
     });
   }, [products, selectedCategory, searchQuery]);
 
-  const formatRupiah = (num: number) => "Rp " + num.toLocaleString("id-ID");
+  const showExploreMore =
+    selectedCategory === "All" && filteredProducts.length > 4;
+  const visibleProducts =
+    showExploreMore && !isCatalogExpanded
+      ? filteredProducts.slice(0, 4)
+      : filteredProducts;
 
-  const getWhatsAppProductUrl = (productName: string) => {
-    const text = `Halo Glarisamoda, saya tertarik dengan produk *${productName}*. Boleh tanya detail ukuran dan warnanya?`;
-    return `https://wa.me/${storeInfo.whatsappNumber}?text=${encodeURIComponent(text)}`;
-  };
+  useEffect(() => {
+    const root = motionRootRef.current;
+    if (
+      !root ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !("IntersectionObserver" in window)
+    ) {
+      return;
+    }
+
+    const observedElements = new WeakSet<Element>();
+    const observer = new IntersectionObserver(
+      (entries, currentObserver) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.setAttribute("data-motion-visible", "true");
+            currentObserver.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: "0px 0px -10% 0px", threshold: 0.12 },
+    );
+
+    const prepare = (container: ParentNode) => {
+      const elements = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-motion="reveal"]'),
+      );
+      if (
+        container instanceof HTMLElement &&
+        container.matches('[data-motion="reveal"]')
+      ) {
+        elements.unshift(container);
+      }
+
+      elements.forEach((element) => {
+        if (observedElements.has(element)) return;
+        observedElements.add(element);
+
+        const bounds = element.getBoundingClientRect();
+        if (bounds.top < window.innerHeight * 0.92 && bounds.bottom > 0) {
+          window.requestAnimationFrame(() => {
+            element.setAttribute("data-motion-visible", "true");
+          });
+        } else {
+          observer.observe(element);
+        }
+      });
+    };
+
+    root.setAttribute("data-motion-ready", "true");
+    prepare(root);
+
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => {
+          if (node instanceof HTMLElement) prepare(node);
+        });
+      });
+    });
+    mutationObserver.observe(root, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, []);
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div ref={motionRootRef} className="min-h-screen flex flex-col">
       {/* NAVBAR */}
       <Navbar searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
@@ -72,12 +141,16 @@ export default function StoreClient({
         <img
           src={heroSlides[heroSlide].image}
           alt="Glarisamoda Editorial"
-          className="absolute inset-0 w-full h-full object-cover object-center transition-all duration-700"
+          className="absolute inset-0 w-full h-full object-cover object-[50%_58%] transition-all duration-700"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-white/45 via-black/15 to-black/75" />
 
         <div className="relative z-10 max-w-[1440px] mx-auto h-full px-6 md:px-12 pb-12 md:pb-16 flex flex-col md:flex-row md:items-end justify-end md:justify-between gap-8">
-          <div className="max-w-xl text-white">
+          <div
+            className="max-w-xl text-white"
+            data-motion="reveal"
+            data-motion-origin="left"
+          >
             <p className="text-[11px] uppercase tracking-[0.25em] text-white/85 mb-3">
               Handmade Shoes • Garansi Sampai 30 Hari
             </p>
@@ -108,11 +181,12 @@ export default function StoreClient({
           </div>
 
           {/* 2 Thumbnail Switcher */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" data-motion-stagger>
             {heroSlides.map((slide, idx) => (
               <button
                 key={idx}
                 onClick={() => setHeroSlide(idx)}
+                data-motion="reveal"
                 className={`relative w-32 h-20 md:w-40 md:h-24 overflow-hidden border transition ${
                   heroSlide === idx
                     ? "border-white scale-105"
@@ -131,7 +205,10 @@ export default function StoreClient({
       </section>
 
       {/* 2. BRAND STATS BAR */}
-      <section className="border-b border-[#E5E2DC] bg-[#FAF9F6]">
+      <section
+        className="border-b border-[#E5E2DC] bg-[#FAF9F6]"
+        data-motion="reveal"
+      >
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-4 flex flex-wrap items-center justify-center md:justify-between gap-4 text-xs uppercase tracking-[0.18em] text-[#141414]">
           <span>Bergabung {storeInfo.stats.joined}</span>
           <span className="hidden sm:inline text-[#C8C4BC]">•</span>
@@ -147,6 +224,7 @@ export default function StoreClient({
       <section
         id="story"
         className="max-w-3xl mx-auto px-6 py-20 md:py-24 text-center"
+        data-motion="reveal"
       >
         <p className="text-[11px] uppercase tracking-[0.24em] text-[#6E6B66] mb-3">
           Our Philosophy
@@ -173,7 +251,11 @@ export default function StoreClient({
         id="collections"
         className="max-w-[1440px] mx-auto w-full px-6 md:px-12 pb-20 md:pb-28"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+        <div
+          className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4"
+          data-motion="reveal"
+          data-motion-origin="left"
+        >
           <h2 className="font-serif text-4xl md:text-5xl tracking-tight">
             Explore Collections
           </h2>
@@ -182,38 +264,48 @@ export default function StoreClient({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-5"
+          data-motion-stagger
+        >
           {[
             {
-              title: "Sandal & Slides",
-              desc: "Sandal jepit, strappy mules, dan Elorae sandal dengan bantalan empuk untuk langkah harian.",
+              title: "Sandals",
+              desc: "Siluet sandal minimalis untuk menemani langkah harian.",
               img: "/assets/jepit.jpg",
             },
             {
               title: "Heels",
-              desc: "Siluet feminin dan stabil dengan tinggi hak ergonomis untuk acara formal maupun kasual.",
+              desc: "Siluet feminin yang elegan untuk berbagai kesempatan.",
               img: "/assets/heels.jpg",
             },
             {
-              title: "Sepatu Flat",
-              desc: "Mary Jane anyaman dan ballet flats ultra-ringan yang dirancang bebas lecet.",
+              title: "Flat",
+              desc: "Siluet flat yang ringan untuk tampilan sehari-hari.",
               img: "/assets/flat.jpg",
             },
           ].map((col) => (
             <div
               key={col.title}
+              data-motion="reveal"
+              data-pressable
               onClick={() => {
                 setSelectedCategory(col.title);
                 document
                   .getElementById("catalog")
-                  ?.scrollIntoView({ behavior: "smooth" });
+                  ?.scrollIntoView({
+                    behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+                      .matches
+                      ? "auto"
+                      : "smooth",
+                  });
               }}
               className="group relative h-[500px] overflow-hidden cursor-pointer bg-[#EFECE8]"
             >
               <img
                 src={col.img}
                 alt={col.title}
-                className="w-full h-full object-cover group-hover:scale-105 transition duration-700"
+                className="w-full h-full object-cover group-hover:scale-110 transition duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
@@ -238,7 +330,7 @@ export default function StoreClient({
         className="bg-[#FAF9F6] border-y border-[#E5E2DC] py-20 md:py-28"
       >
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
-          <div className="text-center max-w-xl mx-auto mb-10">
+          <div className="text-center max-w-xl mx-auto mb-10" data-motion="reveal">
             <h2 className="font-serif text-4xl md:text-5xl tracking-tight mb-3">
               Crafted with Intention
             </h2>
@@ -249,11 +341,17 @@ export default function StoreClient({
           </div>
 
           {/* Filter Kategori */}
-          <div className="flex flex-wrap items-center justify-center gap-6 mb-12 text-xs uppercase tracking-[0.16em]">
-            {["All", "Sandal & Slides", "Heels", "Sepatu Flat"].map((cat) => (
+          <div
+            className="flex flex-wrap items-center justify-center gap-6 mb-12 text-xs uppercase tracking-[0.16em]"
+            data-motion="reveal"
+          >
+            {["All", "Sandals", "Heels", "Flat"].map((cat) => (
               <button
                 key={cat}
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setIsCatalogExpanded(false);
+                }}
                 className={`pb-1.5 border-b transition ${
                   selectedCategory === cat
                     ? "border-[#141414] text-[#141414] font-medium"
@@ -265,56 +363,73 @@ export default function StoreClient({
             ))}
           </div>
 
-          {/* Grid Kartu Produk — Gaya Editorial Minimalis VERIN */}
-          {/* Grid Kartu Produk — Ultra Clean VERIN */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-            {filteredProducts.map((product) => (
-              <div key={product.id} className="group flex flex-col">
-                <div className="relative aspect-[4/5] bg-[#EFECE8] overflow-hidden mb-4">
+          {/* Galeri foto editorial minimalis VERIN */}
+          <div className="relative">
+            <div
+              className="grid grid-cols-2 sm:grid-cols-4 gap-4 md:gap-6"
+              data-motion-stagger
+            >
+              {visibleProducts.map((product) => (
+                <div
+                  key={product.id}
+                  data-motion="reveal"
+                  className="group relative aspect-[4/5] overflow-hidden bg-[#EFECE8]"
+                >
                   <a
                     href={product.shopeeUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="block w-full h-full"
+                    className="block h-full w-full"
                   >
                     <img
                       src={product.image}
-                      alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      alt={product.category}
+                      className="h-full w-full object-cover transition duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
                     />
                   </a>
-
-                  {product.tag && (
-                    <span className="absolute top-3 left-3 bg-white/95 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-[#141414]">
-                      {product.tag}
-                    </span>
-                  )}
-
                   <a
                     href={product.shopeeUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="absolute bottom-3 inset-x-3 bg-[#141414] text-white text-center py-2.5 text-[11px] uppercase tracking-[0.16em] opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition"
+                    className="absolute bottom-3 inset-x-3 translate-y-2 bg-[#141414] py-2.5 text-center text-[11px] uppercase tracking-[0.16em] text-white opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100"
                   >
                     Beli di Shopee
                   </a>
                 </div>
-
-                <div className="text-center">
-                  <h3 className="text-sm font-medium text-[#141414]">
-                    {product.name}
-                  </h3>
-                  <p className="text-xs text-[#6E6B66] mt-1">
-                    {formatRupiah(product.price)}
-                  </p>
-                </div>
+              ))}
+            </div>
+            {showExploreMore && !isCatalogExpanded && (
+              <div className="absolute inset-x-0 bottom-0 flex h-32 items-end justify-center bg-gradient-to-t from-[#FAF9F6] via-[#FAF9F6]/90 to-transparent pb-4">
+                <button
+                  type="button"
+                  onClick={() => setIsCatalogExpanded(true)}
+                  aria-expanded={false}
+                  className="inline-flex items-center gap-2 bg-[#141414] px-6 py-3 text-xs uppercase tracking-[0.16em] text-white transition hover:bg-[#3A3937]"
+                >
+                  Explore More <ArrowRight className="h-3.5 w-3.5" />
+                </button>
               </div>
-            ))}
+            )}
           </div>
+          {showExploreMore && isCatalogExpanded && (
+            <div className="mt-8 text-center">
+              <button
+                type="button"
+                onClick={() => setIsCatalogExpanded(false)}
+                aria-expanded={true}
+                className="border border-[#141414] px-6 py-3 text-xs uppercase tracking-[0.16em] text-[#141414] transition hover:bg-[#141414] hover:text-white"
+              >
+                Show Less
+              </button>
+            </div>
+          )}
 
           {/* Info Voucher Shopee Mall */}
           <div className="mt-20 pt-14 border-t border-[#E5E2DC]">
-            <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-2">
+            <div
+              className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-2"
+              data-motion="reveal"
+            >
               <div>
                 <p className="text-[11px] uppercase tracking-[0.2em] text-[#6E6B66]">
                   Shopee Mall Official Store
@@ -333,10 +448,14 @@ export default function StoreClient({
               </a>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div
+              className="grid grid-cols-1 md:grid-cols-3 gap-4"
+              data-motion-stagger
+            >
               {vouchers.map((v) => (
                 <div
                   key={v.id}
+                  data-motion="reveal"
                   className="bg-white border border-[#E5E2DC] p-5 flex items-center justify-between gap-4"
                 >
                   <div>
@@ -366,7 +485,7 @@ export default function StoreClient({
         id="experience"
         className="max-w-[1440px] mx-auto w-full px-6 md:px-12 py-20 md:py-28"
       >
-        <div className="text-center max-w-xl mx-auto mb-14">
+        <div className="text-center max-w-xl mx-auto mb-14" data-motion="reveal">
           <h2 className="font-serif text-4xl md:text-5xl tracking-tight mb-3">
             The Glarisamoda Experience
           </h2>
@@ -376,7 +495,10 @@ export default function StoreClient({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div
+          className="grid grid-cols-1 md:grid-cols-3 gap-6"
+          data-motion-stagger
+        >
           {[
             {
               icon: ShieldCheck,
@@ -398,6 +520,7 @@ export default function StoreClient({
             return (
               <div
                 key={item.title}
+                data-motion="reveal"
                 className="bg-[#EFECE8] px-8 py-14 text-center flex flex-col items-center"
               >
                 <Icon className="w-8 h-8 stroke-[1.2] mb-6 text-[#141414]" />
@@ -412,7 +535,10 @@ export default function StoreClient({
       </section>
 
       {/* 7. TESTIMONIALS */}
-      <section className="bg-[#FAF9F6] border-y border-[#E5E2DC] py-20 md:py-24">
+      <section
+        className="bg-[#FAF9F6] border-y border-[#E5E2DC] py-20 md:py-24"
+        data-motion="reveal"
+      >
         <div className="max-w-[1440px] mx-auto px-6 md:px-12">
           <div className="text-center max-w-xl mx-auto mb-12">
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#6E6B66] mb-2">
@@ -423,10 +549,14 @@ export default function StoreClient({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
+            className="grid grid-cols-1 md:grid-cols-3 gap-6"
+            data-motion-stagger
+          >
             {testimonials.map((t, idx) => (
               <div
                 key={idx}
+                data-motion="reveal"
                 className="bg-white border border-[#E5E2DC] p-8 flex flex-col justify-between"
               >
                 <div>
@@ -453,7 +583,11 @@ export default function StoreClient({
 
       {/* 8. INSTAGRAM FEED */}
       <section className="max-w-[1440px] mx-auto w-full px-6 md:px-12 py-20 md:py-28">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
+        <div
+          className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4"
+          data-motion="reveal"
+          data-motion-origin="left"
+        >
           <div>
             <p className="text-[11px] uppercase tracking-[0.22em] text-[#6E6B66] mb-2">
               @glarisamoda • 1M Followers
@@ -485,10 +619,14 @@ export default function StoreClient({
           </a>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"
+          data-motion-stagger
+        >
           {instagramPosts.map((post) => (
             <a
               key={post.id}
+              data-motion="reveal"
               href={storeInfo.instagramUrl}
               target="_blank"
               rel="noreferrer"
@@ -497,7 +635,7 @@ export default function StoreClient({
               <img
                 src={post.image}
                 alt={post.caption}
-                className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                className="w-full h-full object-cover group-hover:scale-110 transition duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
               />
               <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition p-4 flex items-end">
                 <p className="text-[11px] text-white leading-snug line-clamp-3">
@@ -514,7 +652,7 @@ export default function StoreClient({
         id="faqs"
         className="max-w-[1440px] mx-auto w-full px-6 md:px-12 pb-24"
       >
-        <div className="mb-10">
+        <div className="mb-10" data-motion="reveal" data-motion-origin="left">
           <h2 className="font-serif text-4xl md:text-5xl tracking-tight mb-2">
             FAQs
           </h2>
@@ -524,9 +662,13 @@ export default function StoreClient({
           </p>
         </div>
 
-        <div className="border-t border-[#E5E2DC]">
+        <div className="border-t border-[#E5E2DC]" data-motion-stagger>
           {faqs.map((faq, idx) => (
-            <div key={idx} className="border-b border-[#E5E2DC]">
+            <div
+              key={idx}
+              data-motion="reveal"
+              className="border-b border-[#E5E2DC]"
+            >
               <button
                 onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
                 className="w-full py-6 flex items-center justify-between text-left text-base md:text-lg font-normal hover:opacity-70 transition"
@@ -547,7 +689,10 @@ export default function StoreClient({
       </section>
 
       {/* 10. FINAL CTA BANNER */}
-      <section className="bg-[#EFECE8] border-t border-[#E5E2DC] py-20 md:py-24 px-6 text-center">
+      <section
+        className="bg-[#EFECE8] border-t border-[#E5E2DC] py-20 md:py-24 px-6 text-center"
+        data-motion="reveal"
+      >
         <div className="max-w-2xl mx-auto">
           <p className="text-[11px] uppercase tracking-[0.24em] text-[#6E6B66] mb-3">
             Handmade Footwear for Everyday Comfort

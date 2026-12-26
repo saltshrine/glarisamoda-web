@@ -17,7 +17,12 @@ export default function AboutPage() {
       <main className="pt-20">
         {/* Header Editorial */}
         <section className="max-w-[1440px] mx-auto px-6 md:px-12 py-20 md:py-28">
-          <div className="max-w-3xl">
+          <div
+            className="max-w-3xl"
+            data-motion="reveal"
+            data-motion-css="reveal"
+            data-motion-origin="left"
+          >
             <p className="text-[11px] uppercase tracking-[0.24em] text-[#6E6B66] mb-4">
               Our Story • Est. 9 Years Ago
             </p>
@@ -38,15 +43,25 @@ export default function AboutPage() {
         {/* Foto & Narasi Brand */}
         <section className="bg-[#FAF9F6] border-y border-[#E5E2DC] py-20">
           <div className="max-w-[1440px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-            <div className="aspect-[4/3] bg-[#EFECE8] overflow-hidden">
+            <div
+              className="aspect-[4/3] bg-[#EFECE8] overflow-hidden"
+              data-motion="reveal"
+              data-motion-css="reveal"
+              data-motion-origin="left"
+            >
               <img
-                src="https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1200&q=85"
+                src="assets/about/BIXY-00055.jpg"
                 alt="Glarisamoda Craftsmanship"
                 className="w-full h-full object-cover"
               />
             </div>
 
-            <div className="space-y-6">
+            <div
+              className="space-y-6"
+              data-motion="reveal"
+              data-motion-css="reveal"
+              data-motion-origin="right"
+            >
               <h2 className="font-serif text-3xl md:text-4xl">
                 Nyaman & Ringan untuk Langkah Kakimu
               </h2>

@@ -3,7 +3,10 @@ import { STORE_INFO } from "@/data/glarisamoda";
 
 export default function Footer() {
   return (
-    <footer className="bg-[#0F0F0F] text-white mt-auto">
+    <footer
+      className="bg-[#0F0F0F] text-white mt-auto"
+      data-motion="reveal"
+    >
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
         {/* Kolom 1: Navigasi */}
         <div className="space-y-2.5 text-xs text-white/75">
